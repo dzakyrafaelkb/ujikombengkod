@@ -1,7 +1,7 @@
 <x-layouts.app>
   <section class="max-w-7xl mx-auto py-12 px-6">
     <nav class="mb-6">
-      <div class="breadcrumbs">
+      <div class="breadcrumbs text-sm">
         <ul>
           <li><a href="{{ route('home') }}" class="link link-neutral">Beranda</a></li>
           <li><a href="#" class="link link-neutral">Event</a></li>
@@ -12,48 +12,61 @@
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
       <div class="lg:col-span-2">
-        <div class="card bg-base-100 shadow">
-          <figure>
-            <img src="{{ $event->gambar ? asset('storage/' . $event->gambar) : 'https://img.daisyui.com/images/stock/photo-1606107557195-0e29a4b5b4aa.webp' }}" 
-                 alt="{{ $event->judul }}" class="w-full h-96 object-cover" />
-          </figure>
+        <div class="card bg-base-100 shadow border">
+          <figure class="relative">
+    @php
+        // Cek apakah file benar-benar ada di folder public/images/events/
+        $pathGambar = 'images/events/' . $event->gambar;
+        $urlGambar = ($event->gambar && file_exists(public_path($pathGambar))) 
+                     ? asset($pathGambar) 
+                     : asset('images/placeholder-event.webp'); // Gambar cadangan jika file tidak ditemukan
+    @endphp
+    <img src="{{ $urlGambar }}" 
+         alt="{{ $event->judul }}" 
+         class="w-full h-96 object-cover" />
+</figure>
           <div class="card-body">
             <div class="flex justify-between items-start gap-4">
               <div>
-                <h1 class="text-3xl font-extrabold">{{ $event->judul }}</h1>
+                <h1 class="text-3xl font-extrabold text-gray-800">{{ $event->judul }}</h1>
                 <p class="text-sm text-gray-500 mt-1">
-                  {{ \Carbon\Carbon::parse($event->tanggal_waktu)->locale('id')->translatedFormat('d F Y, H:i') }} • 📍 {{ $event->lokasi }}
+                  {{ \Carbon\Carbon::parse($event->tanggal_waktu)->locale('id')->translatedFormat('d F Y, H:i') }} 
+                  • 📍 {{ $event->lokasi ?? $event->nama_lokasi }}
                 </p>
                 <div class="mt-3 flex gap-2 items-center">
-                  <span class="badge badge-primary">{{ $event->kategori?->nama ?? 'Tanpa Kategori' }}</span>
-                  <span class="badge">{{ $event->user?->name ?? 'Penyelenggara' }}</span>
+                  <span class="badge badge-primary bg-blue-900 border-none text-white">{{ $event->kategori?->nama ?? 'Tanpa Kategori' }}</span>
+                  <span class="badge badge-ghost">{{ $event->user?->name ?? 'Penyelenggara' }}</span>
                 </div>
               </div>
             </div>
 
-            <p class="mt-4 text-gray-700 leading-relaxed">{{ $event->deskripsi }}</p>
+            <div class="mt-6 text-gray-700 leading-relaxed">
+                <h3 class="font-bold text-lg mb-2">Deskripsi Event</h3>
+                {{ $event->deskripsi }}
+            </div>
+
             <div class="divider"></div>
-            <h3 class="text-xl font-bold">Pilih Tiket</h3>
+            <h3 class="text-xl font-bold text-gray-800">Pilih Tiket</h3>
 
             <div class="mt-4 space-y-4">
               @forelse($event->tikets as $tiket)
-              <div class="card card-side shadow-sm p-4 items-center">
+              <div class="card card-side bg-gray-50 border p-4 items-center">
                 <div class="flex-1">
-                  <h4 class="font-bold">{{ $tiket->tipe }}</h4>
-                  <p class="text-sm text-gray-500">Stok: <span id="stock-{{ $tiket->id }}">{{ $tiket->stok }}</span></p>
-                  <p class="text-sm mt-2">{{ $tiket->keterangan ?? '' }}</p>
+                  <h4 class="font-bold text-lg text-blue-900">{{ $tiket->tipe }}</h4>
+                  <p class="text-sm text-gray-500">Stok Tersedia: <span id="stock-{{ $tiket->id }}" class="font-bold">{{ $tiket->stok }}</span></p>
+                  <p class="text-xs mt-2 italic text-gray-400">{{ $tiket->keterangan ?? 'Tidak ada keterangan tambahan.' }}</p>
                 </div>
                 <div class="w-44 text-right">
-                  <div class="text-lg font-bold">
+                  <div class="text-lg font-bold text-gray-800">
                     {{ $tiket->harga ? 'Rp ' . number_format($tiket->harga, 0, ',', '.') : 'Gratis' }}
                   </div>
                   <div class="mt-3 flex items-center justify-end gap-2">
-                    <button type="button" class="btn btn-sm btn-outline" data-action="dec" data-id="{{ $tiket->id }}">−</button>
+                    <button type="button" class="btn btn-sm btn-circle btn-outline" data-action="dec" data-id="{{ $tiket->id }}">−</button>
                     <input id="qty-{{ $tiket->id }}" type="number" min="0" max="{{ $tiket->stok }}" value="0"
-                           class="input input-bordered w-16 text-center" data-id="{{ $tiket->id }}" />
-                    <button type="button" class="btn btn-sm btn-outline" data-action="inc" data-id="{{ $tiket->id }}">+</button>
+                           class="input input-bordered input-sm w-16 text-center" data-id="{{ $tiket->id }}" readonly />
+                    <button type="button" class="btn btn-sm btn-circle btn-outline" data-action="inc" data-id="{{ $tiket->id }}">+</button>
                   </div>
-                  <div class="text-sm text-gray-500 mt-2">Subtotal: <span id="subtotal-{{ $tiket->id }}">Rp 0</span></div>
+                  <div class="text-xs text-gray-500 mt-2 font-medium">Subtotal: <span id="subtotal-{{ $tiket->id }}">Rp 0</span></div>
                 </div>
               </div>
               @empty
@@ -65,41 +78,53 @@
       </div>
 
       <aside class="lg:col-span-1">
-        <div class="card sticky top-24 p-4 bg-base-100 shadow">
-          <h4 class="font-bold text-lg">Ringkasan Pembelian</h4>
-          <div class="mt-4">
-            <div class="flex justify-between text-sm text-gray-500"><span>Item</span><span id="summaryItems">0</span></div>
-            <div class="flex justify-between text-xl font-bold mt-1"><span>Total</span><span id="summaryTotal">Rp 0</span></div>
+        <div class="card sticky top-24 p-6 bg-white shadow-xl border-t-4 border-blue-900">
+          <h4 class="font-bold text-lg text-gray-800">Ringkasan Pembelian</h4>
+          <div class="mt-4 space-y-2">
+            <div class="flex justify-between text-sm text-gray-500">
+                <span>Jumlah Item</span>
+                <span id="summaryItems" class="font-bold text-gray-800">0</span>
+            </div>
+            <div class="flex justify-between text-xl font-bold text-blue-900 mt-1">
+                <span>Total</span>
+                <span id="summaryTotal">Rp 0</span>
+            </div>
           </div>
           <div class="divider"></div>
-          <div id="selectedList" class="space-y-2 text-sm text-gray-700">
-            <p class="text-gray-500">Belum ada tiket dipilih</p>
+          <div id="selectedList" class="space-y-2 text-sm text-gray-600">
+            <p class="text-gray-400 italic text-center">Belum ada tiket dipilih</p>
           </div>
+
           @auth
-            <button id="checkoutButton" class="btn btn-primary !bg-blue-900 text-white btn-block mt-6" onclick="openCheckout()" disabled>Checkout</button>
+            <button id="checkoutButton" class="btn !bg-blue-900 hover:!bg-blue-800 text-white btn-block mt-6 shadow-lg" onclick="openCheckout()" disabled>
+                Lanjut ke Checkout
+            </button>
           @else
-            <a href="{{ route('login') }}" class="btn btn-primary btn-block mt-6 text-white">Login untuk Checkout</a>
+            <a href="{{ route('login') }}" class="btn btn-primary btn-block mt-6 text-white bg-blue-900 border-none">
+                Login untuk Membeli
+            </a>
           @endauth
         </div>
       </aside>
     </div>
 
+    {{-- Modal Konfirmasi --}}
     <dialog id="checkout_modal" class="modal">
       <div class="modal-box">
-        <h3 class="font-bold text-lg">Konfirmasi Pembelian</h3>
-        <div class="mt-4 space-y-2 text-sm">
-          <div id="modalItems"><p class="text-gray-500">Belum ada item.</p></div>
-          <div class="divider"></div>
-          <div class="flex justify-between items-center">
-            <span class="font-bold">Total</span>
-            <span class="font-bold text-lg" id="modalTotal">Rp 0</span>
+        <h3 class="font-bold text-lg text-blue-900 border-b pb-2">Konfirmasi Pesanan</h3>
+        <div class="mt-4 space-y-3">
+          <div id="modalItems" class="text-sm space-y-2"></div>
+          <div class="divider my-1"></div>
+          <div class="flex justify-between items-center bg-gray-100 p-3 rounded-lg">
+            <span class="font-bold">Total Bayar</span>
+            <span class="font-bold text-xl text-blue-900" id="modalTotal">Rp 0</span>
           </div>
         </div>
         <div class="modal-action">
           <form method="dialog">
-            <button class="btn">Tutup</button>
+            <button class="btn btn-ghost">Batal</button>
           </form>
-          <button type="button" class="btn btn-primary px-4 !bg-blue-900 text-white" id="confirmCheckout">Konfirmasi</button>
+          <button type="button" class="btn !bg-blue-900 text-white px-8" id="confirmCheckout">Beli Sekarang</button>
         </div>
       </div>
     </dialog>
@@ -137,13 +162,16 @@
           if (qty > 0) {
             totalQty += qty;
             totalPrice += qty * t.price;
-            selectedHtml += `<div class="flex justify-between"><span>${t.tipe} x ${qty}</span><span>${formatRupiah(qty * t.price)}</span></div>`;
+            selectedHtml += `<div class="flex justify-between border-b border-dashed pb-1">
+                                <span>${t.tipe} <b class="text-blue-900">x${qty}</b></span>
+                                <span class="font-medium text-gray-800">${formatRupiah(qty * t.price)}</span>
+                             </div>`;
           }
         });
 
         summaryItemsEl.textContent = totalQty;
         summaryTotalEl.textContent = formatRupiah(totalPrice);
-        selectedListEl.innerHTML = selectedHtml || '<p class="text-gray-500">Belum ada tiket dipilih</p>';
+        selectedListEl.innerHTML = selectedHtml || '<p class="text-gray-400 italic text-center">Belum ada tiket dipilih</p>';
         checkoutButton.disabled = totalQty === 0;
       }
 
@@ -185,7 +213,6 @@
         modal.showModal();
       }
 
-      // MODUL 14: Proses Simpan Order via AJAX
       document.getElementById('confirmCheckout').addEventListener('click', async () => {
         const btn = document.getElementById('confirmCheckout');
         btn.setAttribute('disabled', 'disabled');
@@ -215,7 +242,7 @@
         } catch (err) {
           alert('Terjadi kesalahan: ' + err.message);
           btn.removeAttribute('disabled');
-          btn.textContent = 'Konfirmasi';
+          btn.textContent = 'Beli Sekarang';
         }
       });
 
