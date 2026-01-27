@@ -1,0 +1,241 @@
+Jika besok diperlukan saat ujian, karena mengerjakan wajib menggunakan PC lab.
+Cara clone project: 
+1. buka repository GitHub di browser, copy url repository
+2. buat folder baru di komputer, buka di vs code
+3. buka terminal, jalankan perintah : git clone (url repository), tunggu sampai selesai
+4. masuk ke direktori project, menu file-open folder, pilih folder project
+5. buka terminal, jalankan perintah : composer install, tunggu sampai selesai
+6. buka terminal, jalankan perintah : npm install, tunggu sampai selesai
+7. rename file .env.example menjadi .env, atur konfigurasi database (biasanya di baris 23)
+8. buka terminal, jalankan perintah : php artisan key:generate
+9. buka terminal, jalankan perintah : php artisan migrate
+10. buka terminal, jalankan perintah : php artisan db:seed
+11. buka terminal baru, jalankan perintah : php artisan serve
+12. buka terminal baru, jalankan perintah : npm run dev
+
+disarankan : pakai terminal yang tipenya Command Prompt
+
+
+1. Buat Migration untuk Tabel Lokasi
+Buka terminal dan jalankan:
+
+Bash
+php artisan make:model Location -m
+
+Buka file migration yang baru saja muncul di database/migrations/xxxx_create_locations_table.php, lalu ubah bagian up menjadi:
+
+PHP
+public function up()
+{
+    Schema::create('locations', function (Blueprint $table) {
+        $table->id();
+        $table->string('nama_lokasi', 255); // Sesuai instruksi gambar
+        $table->timestamps();
+    });
+}
+
+Lalu jalankan: php artisan migrate
+
+2. Isi Data Awal (Seeder)
+Buka terminal lagi:
+
+Bash
+php artisan make:seeder LocationSeeder
+
+Buka file database/seeders/LocationSeeder.php, isi bagian run:
+PHP
+public function run()
+{
+    $data = [
+        ['nama_lokasi' => 'Stadion Utama'],
+        ['nama_lokasi' => 'Galeri Seni Kota'],
+        ['nama_lokasi' => 'Taman Kota'],
+    ];
+
+    foreach ($data as $item) {
+        \App\Models\Location::create($item);
+    }
+}
+Jalankan seeder-nya: php artisan db:seed --class=LocationSeeder
+
+3. Buat Controller (CRUD)
+Jalankan: php artisan make:controller Admin/LocationController -r
+
+Buka file app/Http/Controllers/Admin/LocationController.php. Gunakan kode ini (saya ringkas agar fokus ke fungsi utama):
+PHP
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Location;
+use Illuminate\Http\Request;
+
+class LocationController extends Controller
+{
+    public function index() {
+        $locations = Location::all();
+        return view('admin.locations.index', compact('locations'));
+    }
+
+    public function create() {
+        return view('admin.locations.create');
+    }
+
+    public function store(Request $request) {
+        $request->validate(['nama_lokasi' => 'required|max:255']);
+        Location::create($request->all());
+        return redirect()->route('admin.locations.index')->with('success', 'Lokasi berhasil ditambah');
+    }
+
+    public function edit(Location $location) {
+        return view('admin.locations.edit', compact('location'));
+    }
+
+    public function update(Request $request, Location $location) {
+        $request->validate(['nama_lokasi' => 'required|max:255']);
+        $location->update($request->all());
+        return redirect()->route('admin.locations.index')->with('success', 'Lokasi berhasil diupdate');
+    }
+
+    public function destroy(Location $location) {
+        $location->delete();
+        return redirect()->route('admin.locations.index')->with('success', 'Lokasi berhasil dihapus');
+    }
+}
+4. Daftarkan Route
+Buka routes/web.php. Tambahkan kode ini di dalam grup middleware admin:
+
+PHP
+Route::resource('locations', \App\Http\Controllers\Admin\LocationController::class)->names('admin.locations');
+5. Buat Tampilan (Index Blade)
+Buat folder resources/views/admin/locations dan file index.blade.php. Gunakan kode ini agar tombolnya langsung muncul dan tidak transparan:
+
+HTML
+<x-layouts.app>
+    <section class="max-w-7xl mx-auto py-12 px-6">
+        <div class="flex justify-between items-center mb-6">
+            <h1 class="text-2xl font-bold text-gray-800">Manajemen Lokasi</h1>
+            <a href="{{ route('admin.locations.create') }}" class="btn !bg-blue-900 !text-white !border-none shadow-md">
+                + Tambah Lokasi
+            </a>
+        </div>
+
+        @if(session('success'))
+            <div class="alert alert-success mb-4 bg-emerald-500 text-white border-none shadow">
+                <span>{{ session('success') }}</span>
+            </div>
+        @endif
+
+        <div class="overflow-x-auto bg-white rounded-xl shadow border">
+            <table class="table w-full">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="w-20 text-center">No</th>
+                        <th>Nama Lokasi</th>
+                        <th class="text-center w-48">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($locations as $index => $loc)
+                    <tr class="hover">
+                        <td class="text-center">{{ $index + 1 }}</td>
+                        <td class="font-semibold">{{ $loc->nama_lokasi }}</td>
+                        <td class="text-center">
+                            <div class="flex justify-center gap-2">
+                                <a href="{{ route('admin.locations.edit', $loc->id) }}" class="btn btn-sm btn-warning">Edit</a>
+                                <form action="{{ route('admin.locations.destroy', $loc->id) }}" method="POST" onsubmit="return confirm('Hapus lokasi ini?');">
+                                    @csrf @method('DELETE')
+                                    <button type="submit" class="btn btn-sm !bg-red-600 !text-white !border-none">Hapus</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </section>
+</x-layouts.app>
+
+1. File: resources/views/admin/locations/create.blade.php
+Gunakan kode ini untuk halaman tambah data.
+
+HTML
+<x-layouts.app>
+    <section class="max-w-xl mx-auto py-12 px-6">
+        <div class="bg-white p-8 rounded-xl shadow border">
+            <h2 class="text-2xl font-bold mb-6 text-gray-800">Tambah Lokasi Baru</h2>
+
+            <form action="{{ route('admin.locations.store') }}" method="POST">
+                @csrf
+                
+                <div class="form-control w-full mb-6">
+                    <label class="label">
+                        <span class="label-text font-bold text-gray-700">Nama Lokasi</span>
+                    </label>
+                    <input type="text" name="nama_lokasi" placeholder="Masukkan nama lokasi (misal: Gedung Serbaguna)" 
+                           class="input input-bordered w-full focus:border-blue-900 @error('nama_lokasi') border-red-500 @enderror" 
+                           value="{{ old('nama_lokasi') }}" required />
+                    @error('nama_lokasi')
+                        <span class="text-red-500 text-sm mt-1 font-medium">{{ $message }}</span>
+                    @enderror
+                </div>
+
+                <div class="flex justify-end gap-3 mt-8">
+                    <a href="{{ route('admin.locations.index') }}" class="btn btn-ghost border-gray-300 text-gray-600">
+                        Batal
+                    </a>
+                    <button type="submit" class="btn !bg-blue-900 !text-white !border-none px-10 shadow-md">
+                        Simpan Lokasi
+                    </button>
+                </div>
+            </form>
+        </div>
+    </section>
+</x-layouts.app>
+2. File: resources/views/admin/locations/edit.blade.php
+Gunakan kode ini untuk halaman edit data.
+
+HTML
+<x-layouts.app>
+    <section class="max-w-xl mx-auto py-12 px-6">
+        <div class="bg-white p-8 rounded-xl shadow border">
+            <h2 class="text-2xl font-bold mb-6 text-gray-800">Edit Nama Lokasi</h2>
+
+            <form action="{{ route('admin.locations.update', $location->id) }}" method="POST">
+                @csrf
+                @method('PUT')
+                
+                <div class="form-control w-full mb-6">
+                    <label class="label">
+                        <span class="label-text font-bold text-gray-700">Nama Lokasi</span>
+                    </label>
+                    <input type="text" name="nama_lokasi" 
+                           class="input input-bordered w-full focus:border-blue-900 @error('nama_lokasi') border-red-500 @enderror" 
+                           value="{{ old('nama_lokasi', $location->nama_lokasi) }}" required />
+                    @error('nama_lokasi')
+                        <span class="text-red-500 text-sm mt-1 font-medium">{{ $message }}</span>
+                    @enderror
+                </div>
+
+                <div class="flex justify-end gap-3 mt-8">
+                    <a href="{{ route('admin.locations.index') }}" class="btn btn-ghost border-gray-300 text-gray-600">
+                        Batal
+                    </a>
+                    <button type="submit" class="btn !bg-blue-900 !text-white !border-none px-10 shadow-md">
+                        Update Lokasi
+                    </button>
+                </div>
+            </form>
+        </div>
+    </section>
+</x-layouts.app>
+3. Tambahkan ke Sidebar (Agar Bisa Diklik)
+Jangan lupa tambahkan link menu baru di file sidebar/navigasi admin kamu:
+
+HTML
+<li>
+    <a href="{{ route('admin.locations.index') }}" class="{{ request()->routeIs('admin.locations.*') ? 'active' : '' }}">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+        Manajemen Lokasi
+    </a>
+</li>
